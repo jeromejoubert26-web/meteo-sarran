@@ -32,11 +32,15 @@ L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Sarran meteo//FR", "CALSCALE:G
 for day in sorted(days):
     x = days[day]
     if day < dt.datetime.now(TZ).date() or day > dt.datetime.now(TZ).date() + dt.timedelta(days=8): continue
-    summ = f"{icone(x)} {x['tmin']:.0f}/{x['tmax']:.0f}°C · {x['rain']:.1f} mm · raf. {x['gust']:.0f} km/h"
+    alerte = x["rain"] >= 2 or x["gust"] > 35   # seuils : pluie >= 2 mm (7-19 h) ou rafales > 35 km/h
+    summ = f"{'⚠️ ' if alerte else ''}{icone(x)} {x['tmin']:.0f}/{x['tmax']:.0f}°C · {x['rain']:.1f} mm · raf. {x['gust']:.0f} km/h"
     L += ["BEGIN:VEVENT", f"UID:meteo-sarran-{day:%Y%m%d}@sarran", f"DTSTAMP:{now}",
           f"DTSTART;VALUE=DATE:{day:%Y%m%d}", f"DTEND;VALUE=DATE:{day + dt.timedelta(days=1):%Y%m%d}",
           f"SUMMARY:{summ}", "DESCRIPTION:Sarran (19800) · pluie et rafales 7 h-19 h · source MET Norway",
-          "TRANSP:TRANSPARENT", "END:VEVENT"]
+          "TRANSP:TRANSPARENT"]
+    if alerte:  # alerte la veille à 21 h (événement journée entière = minuit, -3 h)
+        L += ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{summ}", "TRIGGER:-PT3H", "END:VALARM"]
+    L.append("END:VEVENT")
 L.append("END:VCALENDAR")
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "METEO_SARRAN.ics")
 open(out, "w", encoding="utf-8", newline="").write("\r\n".join(L) + "\r\n"); print(out, len(L))
